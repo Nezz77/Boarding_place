@@ -1,0 +1,164 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&family=Inter:wght@100..900&display=swap');
+
+/* ─── The Neon Void: Design System ─────────────────────────── */
+
+:root {
+  /* ── 2. Colors & Surface Logic ───────────────────────────── */
+  --nv-surface-lowest: #0c0e12;     /* Level 0: Background */
+  --nv-surface-low: #191c1f;        /* Level 1: Sections */
+  --nv-surface: #111417;            /* Level 1.5: Base Obsidian */
+  --nv-surface-container: #1d2023;  /* Level 2: Cards/Modules */
+  --nv-surface-bright: #37393d;     /* Level 3: Pop-overs */
+  
+  --nv-primary: #00f2ff;            /* Cyan Neon */
+  --nv-primary-dim: #00b8c2;
+  --nv-primary-container: #e1fdff;  /* For gradients */
+  
+  --nv-secondary: #7000ff;          /* Electric Purple */
+  --nv-secondary-container: #c4b5fd;
+  
+  --nv-tertiary: #fed83a;           /* Gold Warning/Status */
+  
+  --nv-on-surface: #e1e2e7;         /* Body Text - Eye-strain safe */
+  --nv-on-surface-variant: #b9cacb; /* Dimmed Labels */
+  
+  --nv-error: #ffb4ab;
+  
+  /* ── 3. Typography: Editorial Tech ────────────────────────── */
+  --nv-font-headline: 'Space Grotesk', sans-serif;
+  --nv-font-body: 'Inter', sans-serif;
+  
+  /* ── 4. Elevation & Depth ─────────────────────────────────── */
+  --nv-glass-blur: blur(24px);
+  --nv-glass-bg: rgba(29, 32, 35, 0.6);
+  --nv-ghost-border: 1px solid rgba(255, 255, 255, 0.1);
+  --nv-shadow-glow: 0 0 30px rgba(0, 242, 255, 0.08); /* Primary Glow */
+  
+  --nv-radius: 12px;
+}
+
+/* ─── Global Styling Rules ──────────────────────────────────── */
+
+.nv-void-theme {
+  background-color: var(--nv-surface-lowest);
+  color: var(--nv-on-surface);
+  font-family: var(--nv-font-body);
+}
+
+/* Headlines */
+.nv-display-lg {
+  font-family: var(--nv-font-headline);
+  font-size: 3.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.nv-headline {
+  font-family: var(--nv-font-headline);
+  font-weight: 600;
+  color: var(--nv-on-surface);
+}
+
+/* ── 5. Components ─────────────────────────────────────────── */
+
+/* Buttons */
+.nv-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  border-radius: var(--nv-radius);
+  background: linear-gradient(135deg, var(--nv-primary-container) 0%, var(--nv-primary) 100%);
+  color: #000000;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 0 15px rgba(0, 242, 255, 0.1);
+}
+
+.nv-btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 25px rgba(0, 242, 255, 0.4);
+}
+
+.nv-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  border-radius: var(--nv-radius);
+  background: transparent;
+  color: var(--nv-on-surface);
+  border: 1px solid var(--nv-on-surface-variant);
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.nv-btn-ghost:hover {
+  background: rgba(112, 0, 255, 0.1); /* Secondary Container Opacity */
+  border-color: var(--nv-secondary);
+}
+
+/* Input Fields */
+.nv-input {
+  width: 100%;
+  padding: 14px 18px;
+  background: var(--nv-surface-lowest);
+  border: var(--nv-ghost-border);
+  border-radius: var(--nv-radius);
+  color: var(--nv-on-surface);
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.nv-input:focus {
+  border-color: var(--nv-primary);
+  box-shadow: inset 0 0 6px rgba(0, 242, 255, 0.2);
+}
+
+/* Cyber-Glass Cards */
+.nv-card-glass {
+  background: var(--nv-glass-bg);
+  backdrop-filter: var(--nv-glass-blur);
+  -webkit-backdrop-filter: var(--nv-glass-blur);
+  border: var(--nv-ghost-border);
+  border-radius: 16px;
+  padding: 24px;
+}
+
+/* Tonal Containers (No-Line Rule) */
+.nv-section {
+  background-color: var(--nv-surface-low);
+  padding: 3rem 0;
+}
+
+.nv-module {
+  background-color: var(--nv-surface-container);
+  border-radius: 16px;
+  padding: 24px;
+}
+
+/* Selection Chips */
+.nv-chip {
+  padding: 6px 16px;
+  border-radius: 99px;
+  background: var(--nv-surface-low);
+  color: var(--nv-on-surface-variant);
+  font-weight: 600;
+  font-size: 0.85rem;
+  transition: all 0.2s ease;
+}
+
+.nv-chip-selected {
+  background: var(--nv-secondary);
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(112, 0, 255, 0.3);
+}
+
+/* Utility: Custom Asymmetry */
+.nv-asymmetric-header {
+  padding-left: 15%;
+  border-left: 2px solid var(--nv-primary);
+}
