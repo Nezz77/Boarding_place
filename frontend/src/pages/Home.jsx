@@ -34,7 +34,9 @@ export default function Home() {
   };
 
   const fetchListings = useCallback(async (params = {}) => {
-    setLoading(true);
+    // Only show loading skeletons if we don't have any listings yet
+    if (listings.length === 0) setLoading(true);
+    
     try {
       const query = new URLSearchParams();
       if (params.location) query.set('location', params.location);
@@ -42,12 +44,13 @@ export default function Home() {
       if (params.maxPrice) query.set('maxPrice', params.maxPrice);
       if (filterType !== 'All' && !params.type) query.set('type', filterType);
       const { data } = await api.get(`/listings?${query.toString()}`);
-      setListings(data.listings);
-    } catch (_) {
+      if (data?.listings) setListings(data.listings);
+    } catch (err) {
+      console.error('[Home] fetchListings failed:', err?.response?.data || err?.message);
     } finally {
       setLoading(false);
     }
-  }, [filterType]);
+  }, [filterType, listings.length]);
 
   useEffect(() => { fetchFeatured(); }, []);
   useEffect(() => {

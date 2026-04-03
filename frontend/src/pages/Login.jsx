@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import BlobBackground from '../components/BlobBackground';
 import toast from 'react-hot-toast';
+import PremiumInput from '../components/PremiumInput';
 
 export default function Login() {
   const { login, register, user } = useAuth();
@@ -12,10 +13,14 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({ name: '', email: '', password: '', role: 'student' });
   const [showPassword, setShowPassword] = useState(false);
+  const [suspendedError, setSuspendedError] = useState(null);
 
   useEffect(() => { if (user) navigate('/'); }, [user]);
 
-  const handleChange = (e) => setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
+  const handleChange = (e) => {
+    setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
+    if (suspendedError) setSuspendedError(null);
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -32,7 +37,11 @@ export default function Login() {
       toast.success(tab === 'login' ? 'Welcome back! ✨' : 'Account created! 🎉');
       navigate('/');
     } else {
-      toast.error(result.message);
+      if (result.suspended) {
+        setSuspendedError(result.adminContact);
+      } else {
+        toast.error(result.message);
+      }
     }
   };
 
@@ -107,40 +116,86 @@ export default function Login() {
               </button>
             ))}
           </div>
+          
+          {/* Suspended Alert */}
+          {suspendedError && (
+            <div style={{
+              background: 'rgba(180, 19, 64, 0.12)',
+              border: '1px solid rgba(180, 19, 64, 0.3)',
+              borderRadius: 'var(--radius-lg)',
+              padding: '1.25rem',
+              marginBottom: '1.5rem',
+              display: 'flex',
+              gap: '1rem',
+              animation: 'shake 0.4s ease-in-out'
+            }}>
+              <span className="material-symbols-rounded" style={{ color: 'var(--error)', fontSize: '24px' }}>report</span>
+              <div>
+                <p style={{ color: 'var(--on-surface)', fontWeight: 700, fontSize: '0.9rem', marginBottom: '0.25rem' }}>Account Suspended</p>
+                <p style={{ color: 'var(--on-surface-variant)', fontSize: '0.8rem', lineHeight: 1.5 }}>
+                  Your access has been restricted. Please contact our administration team for further details:
+                </p>
+                <div style={{ marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                  <a href={`mailto:${suspendedError.email}`} style={{ color: 'var(--primary)', fontSize: '0.8rem', fontWeight: 600, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <span className="material-symbols-rounded" style={{ fontSize: '14px' }}>mail</span> {suspendedError.email}
+                  </a>
+                  <a href={`tel:${suspendedError.phone}`} style={{ color: 'var(--primary)', fontSize: '0.8rem', fontWeight: 600, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <span className="material-symbols-rounded" style={{ fontSize: '14px' }}>call</span> {suspendedError.phone}
+                  </a>
+                </div>
+              </div>
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             {tab === 'register' && (
-              <div>
-                <label className="input-label">Full Name</label>
-                <input name="name" value={form.name} onChange={handleChange} type="text"
-                  className="input-field" placeholder="Your full name" required />
+              <PremiumInput 
+                label="Full Name" 
+                name="name" 
+                value={form.name} 
+                onChange={handleChange} 
+                placeholder="Your full name" 
+                required 
+                icon="badge"
+              />
+            )}
+
+            <PremiumInput 
+              label="Email Address" 
+              name="email" 
+              value={form.email} 
+              onChange={handleChange} 
+              type="email" 
+              placeholder="you@university.edu" 
+              required 
+              icon="alternate_email"
+            />
+
+            <PremiumInput 
+              label="Password" 
+              name="password" 
+              value={form.password} 
+              onChange={handleChange}
+              type={showPassword ? 'text' : 'password'}
+              placeholder="Min. 6 characters" 
+              required 
+              icon="lock"
+            >
+              <button type="button" onClick={() => setShowPassword(!showPassword)} style={{
+                background: 'none', border: 'none', cursor: 'pointer', padding: '0 1rem',
+                display: 'flex', alignItems: 'center', justifyContent: 'center'
+              }}>
+                <span className="material-symbols-rounded" style={{ fontSize: '18px', color: 'var(--outline)' }}>
+                  {showPassword ? 'visibility_off' : 'visibility'}
+                </span>
+              </button>
+            </PremiumInput>
+
+            {tab === 'login' && (
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <a href="#" style={{ fontWeight: 600, color: 'var(--primary)', textTransform: 'none', letterSpacing: 0, fontSize: '0.75rem', marginTop: '-0.5rem' }}>Forgot Password?</a>
               </div>
             )}
-            <div>
-              <label className="input-label">Email Address</label>
-              <input name="email" value={form.email} onChange={handleChange} type="email"
-                className="input-field" placeholder="you@university.edu" required />
-            </div>
-            <div>
-              <label className="input-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '4px' }}>
-                Password
-                {tab === 'login' && <a href="#" style={{ fontWeight: 500, color: 'var(--primary)', textTransform: 'none', letterSpacing: 0, fontSize: '0.75rem' }}>Forgot Password?</a>}
-              </label>
-              <div style={{ position: 'relative' }}>
-                <input name="password" value={form.password} onChange={handleChange}
-                  type={showPassword ? 'text' : 'password'}
-                  className="input-field" placeholder="Min. 6 characters" required minLength={6}
-                  style={{ paddingRight: '3rem' }} />
-                <button type="button" onClick={() => setShowPassword(!showPassword)} style={{
-                  position: 'absolute', right: '1rem', top: '50%', transform: 'translateY(-50%)',
-                  background: 'none', border: 'none', cursor: 'pointer', padding: 0,
-                }}>
-                  <span className="material-symbols-rounded" style={{ fontSize: '18px', color: 'var(--outline)' }}>
-                    {showPassword ? 'visibility_off' : 'visibility'}
-                  </span>
-                </button>
-              </div>
-            </div>
 
             {tab === 'register' && (
               <div>
@@ -201,6 +256,11 @@ export default function Login() {
 
       <style>{`
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        @keyframes shake {
+          0%, 100% { transform: translateX(0); }
+          25% { transform: translateX(-5px); }
+          75% { transform: translateX(5px); }
+        }
         @media (max-width: 768px) {
           div[style*="gridTemplateColumns: '1fr 1fr'"] { grid-template-columns: 1fr; }
           div[style*="1a0833"] { display: none; }

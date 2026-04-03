@@ -13,14 +13,25 @@ app.use(cors()); // Allow all origins in dev for --host access
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
+// Database status check middleware
+const checkDbConnection = (req, res, next) => {
+  if (require('mongoose').connection.readyState !== 1) {
+    return res.status(503).json({ 
+      message: 'Database connection is offline. Please check your MongoDB Atlas status and network connection.' 
+    });
+  }
+  next();
+};
+
 // Routes
 app.use('/api/auth', require('./routes/auth'));
-app.use('/api/listings', require('./routes/listings'));
-app.use('/api/users', require('./routes/users'));
-app.use('/api/admin', require('./routes/admin'));
-app.use('/api/reports', require('./routes/reports'));
-app.use('/api/messages', require('./routes/messages'));
-app.use('/api/ai', require('./routes/ai'));
+app.use('/api/listings', checkDbConnection, require('./routes/listings'));
+app.use('/api/users', checkDbConnection, require('./routes/users'));
+app.use('/api/admin', checkDbConnection, require('./routes/admin'));
+app.use('/api/reports', checkDbConnection, require('./routes/reports'));
+app.use('/api/messages', checkDbConnection, require('./routes/messages'));
+app.use('/api/applications', checkDbConnection, require('./routes/applications'));
+app.use('/api/ai', checkDbConnection, require('./routes/ai'));
 
 // Health check
 app.get('/api/health', (req, res) => res.json({ status: 'ok', message: 'AcademicEthereal API running' }));

@@ -39,6 +39,17 @@ router.post('/login', async (req, res) => {
     if (!user || !(await user.matchPassword(password)))
       return res.status(401).json({ message: 'Invalid email or password' });
 
+    if (user.status === 'suspended') {
+      return res.status(403).json({
+        message: 'Account Suspended',
+        suspended: true,
+        adminContact: {
+          email: 'admin@temphome.lk',
+          phone: '+94 11 234 5678'
+        }
+      });
+    }
+
     res.json({
       _id: user._id,
       name: user.name,

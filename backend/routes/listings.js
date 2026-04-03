@@ -13,7 +13,13 @@ cloudinary.config({
 });
 
 const storage = multer.memoryStorage();
-const upload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024 } });
+const upload = multer({ 
+  storage, 
+  limits: { 
+    fileSize: 10 * 1024 * 1024, // 10MB per file
+    fieldSize: 25 * 1024 * 1024  // 25MB for non-file fields
+  } 
+});
 
 // Helper: Upload buffer to Cloudinary
 const uploadToCloudinary = (buffer, folder) =>
@@ -43,6 +49,7 @@ router.get('/', async (req, res) => {
     const listings = await Listing.find(query)
       .populate('owner', 'name avatar')
       .sort({ createdAt: -1 })
+      .allowDiskUse(true)
       .skip((page - 1) * limit)
       .limit(Number(limit));
 
@@ -68,7 +75,8 @@ router.get('/featured', async (req, res) => {
 router.get('/mine', protect, landlordOnly, async (req, res) => {
   try {
     const listings = await Listing.find({ owner: req.user._id })
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .allowDiskUse(true);
     res.json(listings);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -87,7 +95,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // @route POST /api/listings
-router.post('/', protect, landlordOnly, upload.array('images', 10), async (req, res) => {
+router.post('/', protect, landlordOnly, upload.array('images', 5), async (req, res) => {
   try {
     const {
       title, description, price, priceUnit, type,
@@ -152,7 +160,7 @@ router.delete('/:id', protect, async (req, res) => {
 });
 
 // @route PUT /api/listings/:id
-router.put('/:id', protect, landlordOnly, async (req, res) => {
+router.put('/:id', protect, landlordOnly, upload.array('images', 10), async (req, res) => {
   try {
     const listing = await Listing.findById(req.params.id);
     if (!listing) return res.status(404).json({ message: 'Listing not found' });
@@ -163,9 +171,10 @@ router.put('/:id', protect, landlordOnly, async (req, res) => {
       title, description, price, priceUnit, type,
       location, address, lat, lng, distanceToCampus,
       amenities, communityDesc, availability,
-      contactPhone, contactEmail,
+      contactPhone, contactEmail, keepImages
     } = req.body;
 
+    // Handle Text Fields
     if (title) listing.title = title;
     if (description) listing.description = description;
     if (price !== undefined) listing.price = Number(price);
@@ -181,6 +190,29 @@ router.put('/:id', protect, landlordOnly, async (req, res) => {
     if (availability !== undefined) listing.availability = availability;
     if (contactPhone !== undefined) listing.contactPhone = contactPhone;
     if (contactEmail !== undefined) listing.contactEmail = contactEmail;
+    
+    // Handle Images
+    let finalImages = [];
+    if (keepImages) {
+      finalImages = typeof keepImages === 'string' ? JSON.parse(keepImages) : keepImages;
+    }
+    
+    // Upload new ones
+    if (req.files?.length) {
+      let newImageUrls = [];
+      if (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_CLOUD_NAME !== 'your_cloud_name') {
+        newImageUrls = await Promise.all(req.files.map(f => uploadToCloudinary(f.buffer, 'boarding_finder')));
+        newImageUrls = newImageUrls.map(r => r.secure_url);
+      } else {
+        newImageUrls = req.files.map(f => `data:${f.mimetype};base64,${f.buffer.toString('base64')}`);
+      }
+      finalImages = [...finalImages, ...newImageUrls];
+    }
+    
+    // Only update listing.images if there ARE final images or if keepImages was passed as an empty array (indicating delete all)
+    if (keepImages || req.files?.length) {
+      listing.images = finalImages;
+    }
     
     await listing.save();
     res.json(listing);

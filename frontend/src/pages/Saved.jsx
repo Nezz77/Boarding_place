@@ -12,6 +12,7 @@ import CurrencyPrice from '../components/CurrencyPrice';
 export default function Saved() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  // Seed from cache for instant paint; loading=true so fetch always runs and refreshes
   const [saved, setSaved] = useState([]);
   const [loading, setLoading] = useState(true);
   const [compareList, setCompareList] = useState([]);
@@ -28,6 +29,7 @@ export default function Saved() {
       const { data } = await api.get('/users/saved');
       setSaved(data);
     } catch (err) {
+      console.error('[Saved] fetchSaved failed:', err?.response?.data || err?.message);
       toast.error('Could not load saved listings');
     } finally {
       setLoading(false);

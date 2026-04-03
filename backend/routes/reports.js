@@ -6,7 +6,7 @@ const Report = require('../models/Report');
 // @route POST /api/reports
 router.post('/', protect, async (req, res) => {
   try {
-    const { targetType, targetId, reason, description } = req.body;
+    const { targetType, targetId, targetUrl, reason, description } = req.body;
     
     if (!targetType || !targetId || !reason || !description) {
       return res.status(400).json({ message: 'Please provide all report fields' });
@@ -16,6 +16,7 @@ router.post('/', protect, async (req, res) => {
       reporter: req.user._id,
       targetType,
       targetId,
+      targetUrl,
       reason,
       description,
       status: 'open',

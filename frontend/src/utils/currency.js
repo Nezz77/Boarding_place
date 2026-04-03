@@ -39,3 +39,24 @@ export const convertPrice = (usdAmount, targetCurrency = 'USD') => {
     symbol: symbol,
   };
 };
+
+/**
+ * Converts an amount from a target currency back to USD.
+ * @param {number} amount
+ * @param {string} fromCurrency
+ * @returns {number} usdValue
+ */
+export const convertToUSD = (amount, fromCurrency = 'USD') => {
+  const rate = EXCHANGE_RATES[fromCurrency] || 1;
+  return amount / rate;
+};
+
+/**
+ * Get the symbol for a currency code.
+ * @param {string} currencyCode 
+ * @returns {string} symbol
+ */
+export const getCurrencySymbol = (currencyCode = 'USD') => {
+  return CURRENCY_SYMBOLS[currencyCode] || '$';
+};
+

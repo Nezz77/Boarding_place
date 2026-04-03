@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import api from '../api/axios';
 import Navbar from '../components/Navbar';
 import toast from 'react-hot-toast';
+import PremiumInput from '../components/PremiumInput';
 
 // Custom Marker Icon for Price Tags
 const createPriceIcon = (price, isBest) => {
@@ -54,6 +55,7 @@ export default function BoardingFinder() {
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  // Seed map pins from cache immediately so the map isn't empty on revisit
   const [listings, setListings] = useState([]);
   const [bestMatch, setBestMatch] = useState(null);
   const [mapConfig, setMapConfig] = useState({ center: [-1.2921, 36.8219], zoom: 13 }); // Matches Ethereal Heights seed location
@@ -93,7 +95,7 @@ export default function BoardingFinder() {
     setLoading(true);
 
     try {
-      const { data } = await api.post('/ai/assistant', { prompt: userMsg });
+      const { data } = await api.post('/ai/assistant', { prompt: userMsg }, { timeout: 30000 });
 
       setMessages(prev => [...prev, {
         role: 'assistant',
@@ -222,32 +224,31 @@ export default function BoardingFinder() {
 
           <div style={{ padding: '1.25rem', background: 'var(--background)', borderTop: '1px solid var(--glass-border)' }}>
             <form onSubmit={handleSend} style={{ position: 'relative' }}>
-              <textarea
+              <PremiumInput 
+                name="chat-input"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(e); } }}
                 placeholder="Type your preferences..."
-                rows="2"
-                style={{
-                  width: '100%', background: 'var(--surface-container-low)', border: '1px solid var(--glass-border)',
-                  borderRadius: '1.25rem', padding: '1rem 3.5rem 1rem 1.25rem', fontSize: '0.9rem',
-                  color: 'var(--on-surface)', resize: 'none', outline: 'none',
-                  boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.02)'
-                }}
-              />
-              <button
-                type="submit"
-                disabled={loading}
-                style={{
-                  position: 'absolute', bottom: '12px', right: '12px',
-                  padding: '10px', background: 'var(--primary)', color: 'white',
-                  borderRadius: '12px', cursor: loading ? 'not-allowed' : 'pointer',
-                  opacity: loading ? 0.6 : 1, transition: 'all 0.2s',
-                  boxShadow: 'var(--shadow-primary-glow)'
-                }}
+                rows={2}
+                icon="auto_awesome"
+                style={{ marginBottom: 0 }}
               >
-                <span className="material-symbols-rounded">send</span>
-              </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  style={{
+                    position: 'absolute', bottom: '8px', right: '8px',
+                    padding: '8px', background: 'var(--primary)', color: 'white',
+                    borderRadius: '10px', cursor: loading ? 'not-allowed' : 'pointer',
+                    opacity: loading ? 0.6 : 1, transition: 'all 0.2s',
+                    boxShadow: 'var(--shadow-primary-glow)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    border: 'none', zIndex: 2
+                  }}
+                >
+                  <span className="material-symbols-rounded" style={{ fontSize: '20px' }}>send</span>
+                </button>
+              </PremiumInput>
             </form>
           </div>
         </aside>
@@ -271,6 +272,39 @@ export default function BoardingFinder() {
               }
             />
             <MapController center={mapConfig.center} zoom={mapConfig.zoom} />
+            
+            {/* Custom Map Controls (HUD) */}
+            <div className="leaflet-top leaflet-right" style={{ pointerEvents: 'none', margin: '24px' }}>
+              <div style={{ pointerEvents: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ background: 'var(--surface-container-high)', border: '1px solid var(--glass-border)', borderRadius: '12px', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: 'var(--shadow-ambient)' }}>
+                  <button className="map-btn" onClick={() => mapConfig.zoom < 18 && setMapConfig(prev => ({ ...prev, zoom: prev.zoom + 1 }))} aria-label="Zoom in">
+                    <span className="material-symbols-rounded">add</span>
+                  </button>
+                  <button className="map-btn" style={{ borderTop: '1px solid var(--glass-border)' }} onClick={() => mapConfig.zoom > 1 && setMapConfig(prev => ({ ...prev, zoom: prev.zoom - 1 }))} aria-label="Zoom out">
+                    <span className="material-symbols-rounded">remove</span>
+                  </button>
+                </div>
+                <button 
+                  onClick={() => {
+                    if (navigator.geolocation) {
+                      navigator.geolocation.getCurrentPosition(
+                        (pos) => {
+                          const { latitude, longitude } = pos.coords;
+                          setMapConfig({ center: [latitude, longitude], zoom: 16 });
+                        },
+                        () => toast.error("Location access denied")
+                      );
+                    } else {
+                      toast.error("Geolocation not supported");
+                    }
+                  }}
+                  style={{ padding: '14px', background: 'var(--primary)', color: 'white', borderRadius: '12px', border: 'none', cursor: 'pointer', boxShadow: 'var(--shadow-primary-glow)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                  aria-label="My location"
+                >
+                  <span className="material-symbols-rounded">my_location</span>
+                </button>
+              </div>
+            </div>
 
             {listings.map(l => (
               l.lat && l.lng && (
@@ -301,19 +335,6 @@ export default function BoardingFinder() {
               )
             ))}
           </MapContainer>
-
-          {/* Map Controls */}
-          <div style={{ position: 'absolute', top: '24px', right: '24px', zIndex: 100, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <div style={{ background: 'var(--surface-container-high)', border: '1px solid var(--glass-border)', borderRadius: '12px', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: 'var(--shadow-ambient)' }}>
-              <button className="map-btn"><span className="material-symbols-rounded">add</span></button>
-              <button className="map-btn" style={{ borderTop: '1px solid var(--glass-border)' }}><span className="material-symbols-rounded">remove</span></button>
-            </div>
-            <button style={{ padding: '14px', background: 'var(--primary)', color: 'white', borderRadius: '12px', border: 'none', cursor: 'pointer', boxShadow: 'var(--shadow-primary-glow)' }}>
-              <span className="material-symbols-rounded">my_location</span>
-            </button>
-          </div>
-
-          {/* Floating Result Card (Best Match) */}
           <AnimatePresence>
             {bestMatch && (
               <motion.div

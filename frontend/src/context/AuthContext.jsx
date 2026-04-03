@@ -19,7 +19,11 @@ export function AuthProvider({ children }) {
       setUser(data);
       return { success: true };
     } catch (err) {
-      return { success: false, message: err.response?.data?.message || 'Login failed' };
+      return { 
+        success: false, 
+        message: err.response?.data?.message || 'Login failed',
+        ...err.response?.data
+      };
     } finally {
       setLoading(false);
     }

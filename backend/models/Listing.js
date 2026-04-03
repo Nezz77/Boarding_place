@@ -46,6 +46,11 @@ const listingSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Structural indexes for sort and filter optimizations (Prevents 32MB Memory limits)
+listingSchema.index({ createdAt: -1 });
+listingSchema.index({ owner: 1, createdAt: -1 });
+listingSchema.index({ featured: 1, createdAt: -1 });
+
 // Text index for search
 listingSchema.index({ title: 'text', description: 'text', location: 'text' });
 

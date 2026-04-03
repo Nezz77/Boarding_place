@@ -2,6 +2,7 @@ import axios from 'axios';
 
 const api = axios.create({
   baseURL: 'http://localhost:5001/api',
+  timeout: 60000, // 60 second global timeout (Keep from yesterday)
 });
 
 // Add JWT token to every request
@@ -23,6 +24,7 @@ api.interceptors.response.use(
     if (err.response?.status === 401) {
       localStorage.removeItem('ae_token');
       localStorage.removeItem('ae_user');
+      window.location.href = '/login';
     }
     return Promise.reject(err);
   }

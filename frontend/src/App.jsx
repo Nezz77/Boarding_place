@@ -10,8 +10,10 @@ import ManageListings from './pages/ManageListings';
 import EditListing from './pages/EditListing';
 import Support from './pages/Support';
 import AdminDashboard from './pages/AdminDashboard';
+import AdminMessages from './pages/AdminMessages';
 import BoardingFinder from './pages/BoardingFinder';
 import Profile from './pages/Profile';
+import Applications from './pages/Applications';
 import { useAuth } from './context/AuthContext';
 
 const ProtectedRoute = ({ children }) => {
@@ -28,6 +30,7 @@ function App() {
         <Toaster
           position="top-right"
           toastOptions={{
+            duration: 3000,
             style: {
               background: 'var(--surface-container-high)',
               color: 'var(--on-surface)',
@@ -60,6 +63,8 @@ function App() {
           <Route path="/manage-listings" element={<ProtectedRoute><ManageListings /></ProtectedRoute>} />
           <Route path="/edit-listing/:id" element={<ProtectedRoute><EditListing /></ProtectedRoute>} />
           <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
+          <Route path="/admin/messages" element={<ProtectedRoute><AdminMessages /></ProtectedRoute>} />
+          <Route path="/applications" element={<ProtectedRoute><Applications /></ProtectedRoute>} />
           <Route path="/concierge" element={<ProtectedRoute><BoardingFinder /></ProtectedRoute>} />
           
           <Route path="*" element={<Navigate to="/" replace />} />

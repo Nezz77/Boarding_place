@@ -5,11 +5,15 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
+import PremiumInput from '../components/PremiumInput';
 
 export default function Profile() {
   const { user, updateUser } = useAuth();
   const [loading, setLoading] = useState(false);
-  const [stats, setStats] = useState({ listings: 0, saved: 0 });
+  const [stats, setStats] = useState({
+    listings: user?.role === 'landlord' ? 0 : null,
+    saved: user?.savedListings?.length || 0,
+  });
   const [formData, setFormData] = useState({
     name: user?.name || '',
     email: user?.email || '',
@@ -164,43 +168,26 @@ export default function Profile() {
 
               <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
                 <div style={{ display: 'grid', gap: '1.25rem' }}>
-                  <div>
-                    <label className="input-label">Full Name</label>
-                    <input 
-                      type="text" 
-                      className="input-field"
-                      disabled={!editMode}
-                      value={formData.name}
-                      onChange={e => setFormData({ ...formData, name: e.target.value })}
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="input-label">Email Address</label>
-                    <input 
-                      type="email" 
-                      className="input-field"
-                      disabled={!editMode}
-                      value={formData.email}
-                      onChange={e => setFormData({ ...formData, email: e.target.value })}
-                      required
-                    />
-                  </div>
+                  <PremiumInput 
+                    label="Full Name" 
+                    name="name" 
+                    value={formData.name} 
+                    onChange={e => setFormData({ ...formData, name: e.target.value })} 
+                    disabled={!editMode} 
+                    required 
+                    icon="person"
+                  />
+                  <PremiumInput 
+                    label="Email Address" 
+                    name="email" 
+                    value={formData.email} 
+                    onChange={e => setFormData({ ...formData, email: e.target.value })} 
+                    disabled={!editMode} 
+                    required 
+                    icon="alternate_email"
+                  />
 
-                  <div>
-                    <label className="input-label">Preferred Currency</label>
-                    <select 
-                      className="input-field"
-                      disabled={!editMode}
-                      value={formData.preferredCurrency}
-                      onChange={e => setFormData({ ...formData, preferredCurrency: e.target.value })}
-                    >
-                      <option value="LKR">LKR (Rs.)</option>
-                      <option value="USD">USD ($)</option>
-                      <option value="GBP">GBP (£)</option>
-                      <option value="EUR">EUR (€)</option>
-                    </select>
-                  </div>
+
                   
                   <AnimatePresence>
                     {editMode && (
@@ -212,39 +199,36 @@ export default function Profile() {
                       >
                         <hr style={{ border: 'none', borderTop: '1px solid var(--glass-border)', margin: '0.5rem 0' }} />
                         
-                        <div>
-                          <label className="input-label">New Password (optional)</label>
-                          <input 
-                            type="password" 
-                            className="input-field"
-                            placeholder="Min 6 characters"
-                            value={formData.newPassword}
-                            onChange={e => setFormData({ ...formData, newPassword: e.target.value })}
-                          />
-                        </div>
+                        <PremiumInput 
+                          label="New Password (optional)" 
+                          name="newPassword" 
+                          type="password" 
+                          value={formData.newPassword} 
+                          onChange={e => setFormData({ ...formData, newPassword: e.target.value })} 
+                          placeholder="Min 6 characters" 
+                          icon="lock_open"
+                        />
                         
                         {formData.newPassword && (
-                          <div>
-                            <label className="input-label">Confirm New Password</label>
-                            <input 
-                              type="password" 
-                              className="input-field"
-                              value={formData.confirmPassword}
-                              onChange={e => setFormData({ ...formData, confirmPassword: e.target.value })}
-                            />
-                          </div>
+                          <PremiumInput 
+                            label="Confirm New Password" 
+                            name="confirmPassword" 
+                            type="password" 
+                            value={formData.confirmPassword} 
+                            onChange={e => setFormData({ ...formData, confirmPassword: e.target.value })} 
+                            icon="lock_reset"
+                          />
                         )}
 
-                        <div>
-                          <label className="input-label">Current Password (to save changes)</label>
-                          <input 
-                            type="password" 
-                            className="input-field"
-                            required
-                            value={formData.currentPassword}
-                            onChange={e => setFormData({ ...formData, currentPassword: e.target.value })}
-                          />
-                        </div>
+                        <PremiumInput 
+                          label="Current Password (to save changes)" 
+                          name="currentPassword" 
+                          type="password" 
+                          value={formData.currentPassword} 
+                          onChange={e => setFormData({ ...formData, currentPassword: e.target.value })} 
+                          required 
+                          icon="lock"
+                        />
 
                         <button 
                           type="submit" 

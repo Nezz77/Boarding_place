@@ -10,6 +10,7 @@ import BlobBackground from '../components/BlobBackground';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 import CurrencyPrice from '../components/CurrencyPrice';
+import PremiumInput from '../components/PremiumInput';
 
 const AMENITY_ICONS = {
   'WiFi': 'wifi', 'High-Speed WiFi': 'wifi', 'Gym': 'fitness_center', 'Gym Access': 'fitness_center',
@@ -24,6 +25,7 @@ export default function ListingDetail() {
   const { id } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
+
   const [listing, setListing] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saved, setSaved] = useState(false);
@@ -31,6 +33,9 @@ export default function ListingDetail() {
   const [applying, setApplying] = useState(false);
   const [reviewForm, setReviewForm] = useState({ rating: 5, comment: '' });
   const [submittingReview, setSubmittingReview] = useState(false);
+  const [showApplyModal, setShowApplyModal] = useState(false);
+  const [applyForm, setApplyForm] = useState({ visitDate: '', visitTime: '', message: '' });
+  const [submittingApply, setSubmittingApply] = useState(false);
   const useDefaultMap = localStorage.getItem('map_default_ui') === 'true';
 
   const handleReviewSubmit = async (e) => {
@@ -62,14 +67,15 @@ export default function ListingDetail() {
         if (user?.savedListings) {
           setSaved(user.savedListings.some(sid => (sid._id || sid) === data._id));
         }
-      } catch (_) {
+      } catch (err) {
+        console.error('[ListingDetail] fetch failed:', err?.response?.data || err?.message);
         toast.error('Listing not found');
         navigate('/');
       } finally {
         setLoading(false);
       }
     })();
-  }, [id]);
+  }, [id, user, navigate]);
 
   const handleSave = async () => {
     if (!user) { toast.error('Sign in to save'); navigate('/login'); return; }
@@ -82,11 +88,25 @@ export default function ListingDetail() {
 
   const handleApply = () => {
     if (!user) { toast.error('Sign in to apply'); navigate('/login'); return; }
-    setApplying(true);
-    setTimeout(() => {
-      setApplying(false);
-      toast.success('🎉 Application submitted! The landlord will contact you soon.');
-    }, 1500);
+    setShowApplyModal(true);
+  };
+
+  const submitApplication = async (e) => {
+    e.preventDefault();
+    setSubmittingApply(true);
+    try {
+      await api.post('/applications', {
+        listingId: id,
+        ...applyForm
+      });
+      toast.success('🎉 Visit request sent! The landlord will reply via Chat.');
+      setShowApplyModal(false);
+      setApplyForm({ visitDate: '', visitTime: '', message: '' });
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to send request');
+    } finally {
+      setSubmittingApply(false);
+    }
   };
 
   if (loading) return (
@@ -505,6 +525,77 @@ export default function ListingDetail() {
         </div>
       </section>
 
+      {/* Visit Request Modal */}
+      {showApplyModal && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 2000,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          padding: '1rem', background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)',
+          animation: 'fade-in 0.2s ease-out'
+        }}>
+          <div className="glass-v3-3d" style={{
+            width: '100%', maxWidth: '500px', padding: '2rem',
+            position: 'relative', overflow: 'hidden',
+            border: '1px solid var(--glass-border)',
+            borderRadius: 'var(--radius-xl)'
+          }}>
+            <button 
+              onClick={() => setShowApplyModal(false)}
+              style={{ position: 'absolute', top: '1rem', right: '1rem', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--outline)' }}
+            >
+              <span className="material-symbols-rounded">close</span>
+            </button>
+
+            <h2 className="headline-sm" style={{ marginBottom: '1.5rem', fontFamily: 'var(--font-headline)', color: 'var(--on-surface)' }}>Request a Visit</h2>
+            
+            <form onSubmit={submitApplication} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+              <div className="grid-2-stack" style={{ gap: '1rem' }}>
+                <PremiumInput 
+                  label="Visit Date" 
+                  name="visitDate" 
+                  type="date" 
+                  required 
+                  value={applyForm.visitDate} 
+                  onChange={e => setApplyForm({...applyForm, visitDate: e.target.value})} 
+                  icon="calendar_today"
+                />
+                <PremiumInput 
+                  label="Preferred Time" 
+                  name="visitTime" 
+                  type="time" 
+                  required 
+                  value={applyForm.visitTime} 
+                  onChange={e => setApplyForm({...applyForm, visitTime: e.target.value})} 
+                  icon="schedule"
+                />
+              </div>
+
+              <PremiumInput 
+                label="Introduction & Message" 
+                name="message" 
+                rows={4} 
+                required 
+                placeholder="Hi! I'm interested in this place because..." 
+                value={applyForm.message} 
+                onChange={e => setApplyForm({...applyForm, message: e.target.value})} 
+                icon="chat"
+              />
+
+              <div style={{ marginTop: '1rem', display: 'flex', gap: '1rem' }}>
+                <button type="button" onClick={() => setShowApplyModal(false)} className="btn btn-secondary" style={{ flex: 1, justifyContent: 'center' }}>
+                  Cancel
+                </button>
+                <button type="submit" disabled={submittingApply} className="btn btn-primary" style={{ flex: 1, justifyContent: 'center' }}>
+                  {submittingApply ? 'Sending...' : 'Send Request'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      <style>{`
+        @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+      `}</style>
       <Footer />
     </div>
   );

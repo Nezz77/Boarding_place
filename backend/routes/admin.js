@@ -11,7 +11,7 @@ const Message = require('../models/Message');
 // @route GET /api/admin/users
 router.get('/users', protect, adminOnly, async (req, res) => {
   try {
-    const users = await User.find({}).select('-password').sort({ createdAt: -1 });
+    const users = await User.find({}).select('-password').sort({ createdAt: -1 }).allowDiskUse(true);
     res.json(users);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -69,7 +69,7 @@ router.delete('/users/:id', protect, adminOnly, async (req, res) => {
 // @route GET /api/admin/listings
 router.get('/listings', protect, adminOnly, async (req, res) => {
   try {
-    const listings = await Listing.find({}).populate('owner', 'name email').sort({ createdAt: -1 });
+    const listings = await Listing.find({}).populate('owner', 'name email').sort({ createdAt: -1 }).allowDiskUse(true);
     res.json(listings);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -112,7 +112,8 @@ router.get('/reports', protect, adminOnly, async (req, res) => {
     // Populate reporter data
     const reports = await Report.find({})
       .populate('reporter', 'name email')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .allowDiskUse(true);
     res.json(reports);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -138,7 +139,7 @@ router.delete('/reports/:id', protect, adminOnly, async (req, res) => {
 // @route GET /api/admin/messages
 router.get('/messages', protect, adminOnly, async (req, res) => {
   try {
-    const messages = await Message.find({}).sort({ createdAt: -1 });
+    const messages = await Message.find({}).sort({ createdAt: -1 }).allowDiskUse(true);
     res.json(messages);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -174,6 +175,18 @@ router.delete('/messages/:id', protect, adminOnly, async (req, res) => {
 });
 
 
+// @route GET /api/admin/unread-count
+// @desc Get counts for notifications
+router.get('/unread-count', protect, adminOnly, async (req, res) => {
+  try {
+    const unreadMessages = await Message.countDocuments({ status: 'unread' });
+    const openReports = await Report.countDocuments({ status: 'open' });
+    res.json({ unreadMessages, openReports, total: unreadMessages + openReports });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
 // --- Dashboard Stats ---
 
 // @route GET /api/admin/stats
@@ -182,7 +195,7 @@ router.get('/stats', protect, adminOnly, async (req, res) => {
     const totalUsers = await User.countDocuments();
     const totalLandlords = await User.countDocuments({ role: 'landlord' });
     const totalListings = await Listing.countDocuments();
-    const totalReports = await Report.countDocuments();
+    const openReports = await Report.countDocuments({ status: 'open' });
     const unreadMessages = await Message.countDocuments({ status: 'unread' });
 
     // Summing all review counts across listings as a proxy for "engagement"
@@ -195,7 +208,7 @@ router.get('/stats', protect, adminOnly, async (req, res) => {
       totalUsers,
       totalLandlords,
       totalListings,
-      totalReports,
+      totalReports: openReports,
       unreadMessages,
       engagement
     });

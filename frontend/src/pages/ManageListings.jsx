@@ -7,12 +7,16 @@ import ListingCard from '../components/ListingCard';
 import BlobBackground from '../components/BlobBackground';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
+import ConfirmModal from '../components/ConfirmModal';
 
 export default function ManageListings() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(true);
+  // Using getCached for an instant paint of the user's own listings
   const [listings, setListings] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [listingToDelete, setListingToDelete] = useState(null);
 
   useEffect(() => {
     if (!user || (user.role !== 'landlord' && user.role !== 'admin')) {
@@ -23,25 +27,46 @@ export default function ManageListings() {
   }, [user, navigate]);
 
   const fetchListings = async () => {
-    setLoading(true);
+    // Only show loading state if we have no listings cached
+    if (listings.length === 0) setLoading(true);
     try {
       const { data } = await api.get('/listings/mine');
-      setListings(data);
+      if (Array.isArray(data)) {
+        setListings(data);
+      } else {
+        console.error('Data from /api/listings/mine is not an array:', data);
+        setListings([]);
+      }
     } catch (err) {
-      toast.error('Could not load your listings');
+      console.error('[ManageHub] fetchListings failed:', err?.response?.data || err?.message);
+      const serverMsg = err?.response?.data?.message || err?.message || 'Unknown error';
+      if (err?.response?.status === 401) {
+        toast.error('Session expired. Please log in again.');
+      } else if (err?.response?.status === 503) {
+        toast.error('Database connection offline. Retrying...');
+      } else {
+        toast.error(`Could not load listings: ${serverMsg}`);
+      }
     } finally {
       setLoading(false);
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm("Are you sure you want to permanently delete this listing?")) return;
+  const handleDeleteClick = (id) => {
+    setListingToDelete(id);
+    setShowConfirm(true);
+  };
+
+  const confirmDelete = async () => {
+    if (!listingToDelete) return;
     try {
-      await api.delete(`/listings/${id}`);
-      setListings(prev => prev.filter(l => l._id !== id));
+      await api.delete(`/listings/${listingToDelete}`);
+      setListings(prev => prev.filter(l => l._id !== listingToDelete));
       toast.success('Listing deleted successfully');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to delete listing');
+    } finally {
+      setListingToDelete(null);
     }
   };
 
@@ -97,39 +122,61 @@ export default function ManageListings() {
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '2rem' }}>
               {listings.map(listing => (
-                <div key={listing._id} style={{ position: 'relative' }}>
-                  <ListingCard listing={listing} isSaved={false} onSaveToggle={() => {}} hideSaveButton={true} />
-                  
-                  {/* Ownership Guard for Edit/Delete */}
-                  {(listing.owner === user._id || listing.owner?._id === user._id) && (
-                    <div style={{
-                      position: 'absolute', top: '1.25rem', right: '1.25rem',
-                      display: 'flex', gap: '0.5rem', zIndex: 10
-                    }}>
-                      <Link to={`/edit-listing/${listing._id}`} style={{
-                        width: '36px', height: '36px', borderRadius: '50%', background: 'var(--surface-container-lowest)',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        color: 'var(--primary)', boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-                        transition: 'all 0.2s', textDecoration: 'none', border: '1px solid var(--glass-border)'
-                      }}>
-                        <span className="material-symbols-rounded" style={{ fontSize: '18px' }}>edit</span>
-                      </Link>
-                      <button onClick={() => handleDelete(listing._id)} style={{
-                        width: '36px', height: '36px', borderRadius: '50%', background: 'var(--surface-container-lowest)',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        color: 'var(--error)', boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-                        transition: 'all 0.2s', border: '1px solid var(--glass-border)', cursor: 'pointer',
-                      }}>
-                        <span className="material-symbols-rounded" style={{ fontSize: '18px' }}>delete</span>
-                      </button>
-                    </div>
-                  )}
+                <div key={listing._id}>
+                  <ListingCard 
+                    listing={listing} 
+                    isSaved={false} 
+                    onSaveToggle={() => {}} 
+                    hideSaveButton={true} 
+                    titleAction={
+                      (listing.owner === user._id || listing.owner?._id === user._id) && (
+                        <div style={{
+                          display: 'flex', gap: '0.6rem', alignItems: 'center'
+                        }}>
+                          <Link to={`/edit-listing/${listing._id}`} style={{
+                            width: '36px', height: '36px', borderRadius: '50%', 
+                            background: 'rgba(34, 197, 94, 0.25)',
+                            backdropFilter: 'blur(12px)',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            color: '#22c55e', transition: 'all 0.2s', textDecoration: 'none', 
+                            border: '1px solid rgba(34, 197, 94, 0.4)',
+                            boxShadow: '0 4px 12px rgba(34, 197, 94, 0.15)'
+                          }} title="Edit Listing">
+                            <span className="material-symbols-rounded" style={{ fontSize: '20px' }}>edit</span>
+                          </Link>
+                          <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleDeleteClick(listing._id); }} 
+                            style={{
+                              width: '36px', height: '36px', borderRadius: '50%', 
+                              background: 'rgba(239, 68, 68, 0.2)',
+                              backdropFilter: 'blur(12px)',
+                              display: 'flex', alignItems: 'center', justifyContent: 'center',
+                              color: '#ef4444', border: '1px solid rgba(239, 68, 68, 0.3)', cursor: 'pointer',
+                              transition: 'all 0.2s',
+                              boxShadow: '0 4px 12px rgba(239, 68, 68, 0.15)'
+                            }} title="Delete Listing">
+                            <span className="material-symbols-rounded" style={{ fontSize: '18px' }}>delete</span>
+                          </button>
+                        </div>
+                      )
+                    }
+                  />
                 </div>
               ))}
             </div>
           )}
         </div>
       </section>
+
+      <ConfirmModal 
+        show={showConfirm}
+        onClose={() => setShowConfirm(false)}
+        onConfirm={confirmDelete}
+        title="Delete Property?"
+        message="Are you sure you want to permanently delete this listing? This action cannot be undone and all associated data will be lost."
+        confirmText="Permanently Delete"
+        cancelText="Keep Listing"
+        isDestructive={true}
+      />
       <Footer />
     </div>
   );

@@ -8,6 +8,10 @@ import BlobBackground from '../components/BlobBackground';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 import CurrencyPrice from '../components/CurrencyPrice';
+import { convertToUSD, getCurrencySymbol } from '../utils/currency';
+import MapPicker from '../components/MapPicker';
+import CustomSelect from '../components/CustomSelect';
+import PremiumInput from '../components/PremiumInput';
 
 const AMENITY_OPTIONS = [
   'WiFi', 'Gym', 'Parking', 'Kitchen', 'Laundry', 'En-suite Bathroom',
@@ -65,7 +69,7 @@ export default function AddListing() {
     maxSize: 10 * 1024 * 1024,
     onDrop: acceptedFiles => {
       const previews = acceptedFiles.map(f => Object.assign(f, { preview: URL.createObjectURL(f) }));
-      setImages(prev => [...prev, ...previews].slice(0, 10));
+      setImages(prev => [...prev, ...previews].slice(0, 5));
     },
   });
 
@@ -81,15 +85,21 @@ export default function AddListing() {
     try {
       const formData = new FormData();
       Object.entries(form).forEach(([k, v]) => {
+        if (k === 'price') return;
         if (v !== undefined && v !== null && v !== '') {
           formData.append(k, v);
         }
       });
+      const priceInUSD = convertToUSD(Number(form.price), user?.preferredCurrency || 'USD');
+      formData.append('price', priceInUSD);
       
       formData.append('amenities', JSON.stringify(amenities));
       images.forEach(f => formData.append('images', f));
 
-      await api.post('/listings', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+      await api.post('/listings', formData, { 
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 60000 // Give uploads 60 seconds to finish
+      });
       toast.success('🏠 Listing published successfully!');
       navigate('/');
     } catch (err) {
@@ -147,59 +157,106 @@ export default function AddListing() {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 360px', gap: '2rem', alignItems: 'start' }} className="stack-on-mobile">
               <div>
                 <Section number="1" title="Core Information" icon="info">
-                  <Field label="Property Title" required>
-                    <input name="title" value={form.title} onChange={handleChange}
-                      className="input-field" placeholder="e.g. Ethereal Heights — Premium Studio" required />
-                  </Field>
-                  <Field label="Description" required>
-                    <textarea name="description" value={form.description} onChange={handleChange}
-                      className="input-field" rows={4}
-                      placeholder="Describe the vibe, community, and what makes this space unique..."
-                      style={{ resize: 'vertical' }} required />
-                  </Field>
+                  <PremiumInput 
+                    label="Property Title" 
+                    name="title" 
+                    value={form.title} 
+                    onChange={handleChange}
+                    placeholder="e.g. Ethereal Heights — Premium Studio" 
+                    required 
+                    icon="title"
+                  />
+                  <PremiumInput 
+                    label="Description" 
+                    name="description" 
+                    value={form.description} 
+                    onChange={handleChange}
+                    placeholder="Describe the vibe, community, and what makes this space unique..." 
+                    required 
+                    rows={4}
+                    icon="description"
+                  />
                   <div className="grid-2-stack">
-                    <Field label="Monthly Price (USD)" required>
-                      <input name="price" value={form.price} onChange={handleChange}
-                        type="number" min="0" className="input-field" placeholder="e.g. 950" required />
-                    </Field>
+                    <PremiumInput 
+                      label={`Monthly Price (${user?.preferredCurrency || 'USD'} - ${getCurrencySymbol(user?.preferredCurrency || 'USD')})`}
+                      name="price" 
+                      value={form.price} 
+                      onChange={handleChange}
+                      type="number" 
+                      placeholder={`e.g. ${user?.preferredCurrency === 'LKR' ? '300000' : '950'}`} 
+                      required 
+                      icon="payments"
+                      helperText="Base price is stored in USD ($). Your input will be converted automatically."
+                    />
                     <Field label="Price Unit">
-                      <select name="priceUnit" value={form.priceUnit} onChange={handleChange} className="input-field">
-                        <option value="month">Per Month</option>
-                        <option value="semester">Per Semester</option>
-                        <option value="year">Per Year</option>
-                      </select>
+                      <CustomSelect 
+                        name="priceUnit" 
+                        value={form.priceUnit} 
+                        onChange={handleChange}
+                        options={[
+                          { value: 'month', label: 'Per Month', icon: 'calendar_month' },
+                          { value: 'semester', label: 'Per Semester', icon: 'school' },
+                          { value: 'year', label: 'Per Year', icon: 'event_busy' }
+                        ]}
+                      />
                     </Field>
                   </div>
                   <div className="grid-2-stack">
                     <Field label="Room Type" required>
-                      <select name="type" value={form.type} onChange={handleChange} className="input-field">
-                        {['studio','shared','suite','ensuite','apartment'].map(t => (
-                          <option key={t} value={t} style={{ textTransform: 'capitalize' }}>{t.charAt(0).toUpperCase() + t.slice(1)}</option>
-                        ))}
-                      </select>
+                      <CustomSelect 
+                        name="type" 
+                        value={form.type} 
+                        onChange={handleChange}
+                        options={[
+                          { value: 'studio', label: 'Studio', icon: 'home' },
+                          { value: 'shared', label: 'Shared Room', icon: 'group' },
+                          { value: 'suite', label: 'Suite', icon: 'hotel' },
+                          { value: 'ensuite', label: 'Ensuite', icon: 'bathtub' },
+                          { value: 'apartment', label: 'Apartment', icon: 'apartment' }
+                        ]}
+                      />
                     </Field>
                     <Field label="Availability">
-                      <select name="availability" value={form.availability} onChange={handleChange} className="input-field">
-                        <option value="available">Available</option>
-                        <option value="limited">Limited Spots</option>
-                        <option value="full">Full</option>
-                      </select>
+                      <CustomSelect 
+                        name="availability" 
+                        value={form.availability} 
+                        onChange={handleChange}
+                        options={[
+                          { value: 'available', label: 'Available', icon: 'check_circle' },
+                          { value: 'limited', label: 'Limited Spots', icon: 'error' },
+                          { value: 'full', label: 'Full', icon: 'cancel' }
+                        ]}
+                      />
                     </Field>
                   </div>
-                  <div className="grid-2-stack">
-                    <Field label="Contact Email">
-                      <input name="contactEmail" value={form.contactEmail} onChange={handleChange} type="email" className="input-field" placeholder="Optional public contact email" />
-                    </Field>
-                    <Field label="Contact Phone">
-                      <input name="contactPhone" value={form.contactPhone} onChange={handleChange} className="input-field" placeholder="Optional public phone number" />
-                    </Field>
+                  <div className="grid-2-stack" style={{ gap: '1.25rem' }}>
+                    <PremiumInput 
+                      label="Contact Email" 
+                      name="contactEmail" 
+                      value={form.contactEmail} 
+                      onChange={handleChange} 
+                      type="email" 
+                      placeholder="Optional contact email" 
+                      icon="mail"
+                    />
+                    <PremiumInput 
+                      label="Contact Phone" 
+                      name="contactPhone" 
+                      value={form.contactPhone} 
+                      onChange={handleChange} 
+                      placeholder="Optional phone number" 
+                      icon="call"
+                    />
                   </div>
-                  <Field label="Community Description">
-                    <textarea name="communityDesc" value={form.communityDesc} onChange={handleChange}
-                      className="input-field" rows={3}
-                      placeholder="Tell students about the community atmosphere..."
-                      style={{ resize: 'vertical' }} />
-                  </Field>
+                  <PremiumInput 
+                    label="Community Description" 
+                    name="communityDesc" 
+                    value={form.communityDesc} 
+                    onChange={handleChange}
+                    placeholder="Tell students about the community atmosphere..." 
+                    rows={3}
+                    icon="groups"
+                  />
                   <div>
                     <label className="input-label">Amenities</label>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.5rem' }}>
@@ -221,49 +278,61 @@ export default function AddListing() {
                 </Section>
 
                 <Section number="2" title="Geographical Context" icon="location_on">
-                  <Field label="Location / Area Name" required>
-                    <input name="location" value={form.location} onChange={handleChange}
-                      className="input-field" placeholder="e.g. Downtown Campus District" required />
-                  </Field>
-                  <Field label="Full Address">
-                    <input name="address" value={form.address} onChange={handleChange}
-                      className="input-field" placeholder="Street address, building name..." />
-                  </Field>
-                  <div className="grid-2-stack">
-                    <Field label="Latitude">
-                      <input name="lat" value={form.lat} onChange={handleChange}
-                        type="number" step="any" className="input-field" placeholder="e.g. -1.2921" />
-                    </Field>
-                    <Field label="Longitude">
-                      <input name="lng" value={form.lng} onChange={handleChange}
-                        type="number" step="any" className="input-field" placeholder="e.g. 36.8219" />
-                    </Field>
+                  <PremiumInput 
+                    label="Location / Area Name" 
+                    name="location" 
+                    value={form.location} 
+                    onChange={handleChange}
+                    placeholder="e.g. Downtown Campus District" 
+                    required 
+                    icon="location_on"
+                  />
+                  <PremiumInput 
+                    label="Full Address" 
+                    name="address" 
+                    value={form.address} 
+                    onChange={handleChange}
+                    placeholder="Street address, building name..." 
+                    icon="map"
+                  />
+                  <div className="grid-2-stack" style={{ gap: '1.25rem' }}>
+                    <PremiumInput 
+                      label="Latitude" 
+                      name="lat" 
+                      value={form.lat} 
+                      onChange={handleChange}
+                      type="number" 
+                      placeholder="e.g. -1.2921" 
+                      icon="explore"
+                    />
+                    <PremiumInput 
+                      label="Longitude" 
+                      name="lng" 
+                      value={form.lng} 
+                      onChange={handleChange}
+                      type="number" 
+                      placeholder="e.g. 36.8219" 
+                      icon="explore"
+                    />
                   </div>
-                  <Field label="Distance to Campus">
-                    <input name="distanceToCampus" value={form.distanceToCampus} onChange={handleChange}
-                      className="input-field" placeholder="e.g. 5 min walk, 10 min bus" />
-                  </Field>
-                   <div style={{
-                     height: '240px', borderRadius: 'var(--radius-lg)',
-                     background: 'var(--surface-container-lowest)',
-                     border: '1px solid var(--glass-border)',
-                     display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1rem',
-                     boxShadow: 'inset 0 0 20px rgba(0,0,0,0.2)'
-                   }}>
-                     <span className="material-symbols-rounded" style={{ fontSize: '42px', color: 'var(--primary)' }}>explore</span>
-                     <p style={{ color: 'var(--on-surface-variant)', fontSize: '0.9rem', fontWeight: 500 }}>
-                       {form.lat && form.lng ? `📍 ${form.lat}, ${form.lng}` : 'Enter coordinates for location preview'}
-                     </p>
-                    {form.lat && form.lng && (
-                      <a
-                        href={`https://maps.google.com/?q=${form.lat},${form.lng}`}
-                        target="_blank" rel="noreferrer"
-                        className="btn btn-secondary btn-sm"
-                      >
-                        <span className="material-symbols-rounded" style={{ fontSize: '16px' }}>open_in_new</span>
-                        View on Google Maps
-                      </a>
-                    )}
+                  <PremiumInput 
+                    label="Distance to Campus" 
+                    name="distanceToCampus" 
+                    value={form.distanceToCampus} 
+                    onChange={handleChange}
+                    placeholder="e.g. 5 min walk, 10 min bus" 
+                    icon="directions_walk"
+                  />
+
+                  <div style={{ marginTop: '1.5rem', marginBottom: '1rem' }}>
+                    <label className="input-label" style={{ marginBottom: '0.75rem', display: 'block' }}>Map Location Picker</label>
+                    <MapPicker 
+                      lat={Number(form.lat) || -1.2921} 
+                      lng={Number(form.lng) || 36.8219} 
+                      onChange={({ lat, lng }) => {
+                        setForm(prev => ({ ...prev, lat, lng }));
+                      }} 
+                    />
                   </div>
                 </Section>
 
@@ -280,7 +349,7 @@ export default function AddListing() {
                     <p style={{ fontWeight: 600, color: isDragActive ? 'var(--primary)' : 'var(--on-surface)', marginBottom: '0.4rem' }}>
                       {isDragActive ? 'Drop photos here...' : 'Drop your sanctuary photos here'}
                     </p>
-                    <p style={{ fontSize: '0.8rem', color: 'var(--outline)' }}>PNG, JPG up to 10MB · Max 10 photos</p>
+                    <p style={{ fontSize: '0.8rem', color: 'var(--outline)' }}>PNG, JPG up to 10MB · Max 5 photos</p>
                   </div>
 
                   {images.length > 0 && (
@@ -354,7 +423,7 @@ export default function AddListing() {
                   {form.location && <p style={{ fontSize: '0.8rem', color: 'var(--outline)', marginBottom: '0.5rem' }}>📍 {form.location}</p>}
                   {form.price && (
                     <CurrencyPrice 
-                      price={Number(form.price)} 
+                      price={convertToUSD(Number(form.price), user?.preferredCurrency || 'USD')} 
                       priceUnit={form.priceUnit} 
                       style={{ fontFamily: 'var(--font-headline)', fontWeight: 800, color: 'var(--primary)', fontSize: '1.2rem' }} 
                     />

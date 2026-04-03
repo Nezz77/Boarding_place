@@ -4,6 +4,8 @@ import Footer from '../components/Footer';
 import BlobBackground from '../components/BlobBackground';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
+import PremiumInput from '../components/PremiumInput';
+import CustomSelect from '../components/CustomSelect';
 import { useAuth } from '../context/AuthContext';
 
 export default function Support() {
@@ -33,7 +35,7 @@ export default function Support() {
         ...contactForm,
         userId: user?._id
       });
-      toast.success('Thanks for reaching out! Our team will get back to you shortly.', { duration: 4000 });
+      toast.success('Thanks for reaching out! Our team will get back to you shortly.');
       setContactForm({ name: '', email: '', message: '' });
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to send message. Please try again.');
@@ -57,10 +59,11 @@ export default function Support() {
       await api.post('/reports', {
         targetType: 'Listing',
         targetId: tid,
+        targetUrl: reportForm.targetId, // Original input (URL or ID)
         reason: reportForm.reason,
         description: reportForm.description
       });
-      toast.success('Report submitted. We will investigate this immediately.', { duration: 4000 });
+      toast.success('Report submitted. We will investigate this immediately.');
       setReportForm({ reason: '', targetId: '', description: '' });
       e.target.reset();
     } catch (err) {
@@ -163,24 +166,37 @@ export default function Support() {
                 <div style={{ maxWidth: '640px', margin: '0 auto 4rem', padding: '3rem 2.5rem' }} className="glass-v3-3d">
                   <h3 className="title-lg" style={{ marginBottom: '2rem', color: 'var(--on-surface)', textTransform: 'uppercase', letterSpacing: '0.1em', fontSize: '1.1rem' }}>Send a Message</h3>
                   <form onSubmit={handleContactSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', textAlign: 'left' }}>
-                    <div className="grid-2-stack">
-                      <div>
-                        <label className="input-label">Your Name</label>
-                        <input type="text" className="input-field" required placeholder="John Doe"
-                          value={contactForm.name} onChange={e => setContactForm({ ...contactForm, name: e.target.value })} />
-                      </div>
-                      <div>
-                        <label className="input-label">Email Address</label>
-                        <input type="email" className="input-field" required placeholder="john@example.com"
-                          value={contactForm.email} onChange={e => setContactForm({ ...contactForm, email: e.target.value })} />
-                      </div>
+                    <div className="grid-2-stack" style={{ gap: '1.25rem' }}>
+                      <PremiumInput 
+                        label="Your Name" 
+                        name="name" 
+                        value={contactForm.name} 
+                        onChange={e => setContactForm({ ...contactForm, name: e.target.value })} 
+                        required 
+                        placeholder="John Doe" 
+                        icon="person"
+                      />
+                      <PremiumInput 
+                        label="Email Address" 
+                        name="email" 
+                        value={contactForm.email} 
+                        onChange={e => setContactForm({ ...contactForm, email: e.target.value })} 
+                        type="email" 
+                        required 
+                        placeholder="john@example.com" 
+                        icon="alternate_email"
+                      />
                     </div>
-                    <div>
-                      <label className="input-label" style={{ color: 'var(--on-surface-variant)' }}>Message</label>
-                      <textarea className="input-field" rows="5" required placeholder="How can we help you?"
-                        style={{ background: 'var(--surface-container-low)' }}
-                        value={contactForm.message} onChange={e => setContactForm({ ...contactForm, message: e.target.value })}></textarea>
-                    </div>
+                    <PremiumInput 
+                      label="Message" 
+                      name="message" 
+                      value={contactForm.message} 
+                      onChange={e => setContactForm({ ...contactForm, message: e.target.value })} 
+                      rows={5} 
+                      required 
+                      placeholder="How can we help you?" 
+                      icon="chat"
+                    />
                     <button type="submit" disabled={submittingContact} className="btn btn-primary" style={{ alignSelf: 'center', padding: '1rem 2.5rem', marginTop: '1rem', opacity: submittingContact ? 0.7 : 1 }}>
                       {submittingContact ? 'Sending...' : 'Send Message'}
                     </button>
@@ -236,39 +252,40 @@ export default function Support() {
 
                 <div style={{ maxWidth: '600px', margin: '0 auto' }}>
                   <form onSubmit={handleReportSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', textAlign: 'left' }}>
-                    <div>
+                    <div style={{ width: '100%' }}>
                       <label className="input-label">What are you reporting?</label>
-                      <select
-                        className="input-field" required
-                        value={reportForm.reason}
-                        onChange={(e) => setReportForm({ ...reportForm, reason: e.target.value })}
-                      >
-                        <option value="" disabled>Select an issue type...</option>
-                        <option value="fake">Fake / Scam Listing</option>
-                        <option value="location">Wrong Location</option>
-                        <option value="price">Price Mismatch</option>
-                        <option value="content">Inappropriate Content</option>
-                        <option value="other">Other Issue</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="input-label">Listing URL or ID (required)</label>
-                      <input
-                        type="text" className="input-field" required
-                        placeholder="e.g. https://.../listing/123"
-                        value={reportForm.targetId}
-                        onChange={(e) => setReportForm({ ...reportForm, targetId: e.target.value })}
+                      <CustomSelect 
+                        name="reason" 
+                        value={reportForm.reason} 
+                        onChange={e => setReportForm({ ...reportForm, reason: e.target.value })}
+                        options={[
+                          { value: 'fake', label: 'Fake / Scam Listing', icon: 'gavel' },
+                          { value: 'location', label: 'Wrong Location', icon: 'location_off' },
+                          { value: 'price', label: 'Price Mismatch', icon: 'money_off' },
+                          { value: 'content', label: 'Inappropriate Content', icon: 'visibility_off' },
+                          { value: 'other', label: 'Other Issue', icon: 'info' }
+                        ]}
                       />
                     </div>
-                    <div>
-                      <label className="input-label">Description of the problem</label>
-                      <textarea
-                        className="input-field" rows="5" required
-                        placeholder="Please provide specific details so we can investigate accurately."
-                        value={reportForm.description}
-                        onChange={(e) => setReportForm({ ...reportForm, description: e.target.value })}
-                      ></textarea>
-                    </div>
+                    <PremiumInput 
+                      label="Listing URL or ID (required)" 
+                      name="targetId" 
+                      value={reportForm.targetId} 
+                      onChange={e => setReportForm({ ...reportForm, targetId: e.target.value })} 
+                      required 
+                      placeholder="e.g. https://.../listing/123" 
+                      icon="link"
+                    />
+                    <PremiumInput 
+                      label="Description of the problem" 
+                      name="description" 
+                      value={reportForm.description} 
+                      onChange={e => setReportForm({ ...reportForm, description: e.target.value })} 
+                      rows={5} 
+                      required 
+                      placeholder="Please provide specific details so we can investigate accurately." 
+                      icon="report_problem"
+                    />
                     <button
                       type="submit"
                       disabled={submitting}

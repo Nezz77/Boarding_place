@@ -18,7 +18,6 @@ export default function AdminDashboard() {
   const [users, setUsers] = useState([]);
   const [listings, setListings] = useState([]);
   const [reports, setReports] = useState([]);
-  const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
 
   // Custom Confirmation Modal State
@@ -44,18 +43,16 @@ export default function AdminDashboard() {
   const fetchAllData = async () => {
     setLoading(true);
     try {
-      const [stRes, usRes, lsRes, rpRes, msgRes] = await Promise.all([
+      const [stRes, usRes, lsRes, rpRes] = await Promise.all([
         api.get('/admin/stats'),
         api.get('/admin/users'),
         api.get('/admin/listings'),
         api.get('/admin/reports'),
-        api.get('/admin/messages'),
       ]);
       setStats(stRes.data);
       setUsers(usRes.data);
       setListings(lsRes.data);
       setReports(rpRes.data);
-      setMessages(msgRes.data);
     } catch (err) {
       toast.error('Failed to load admin data');
     } finally {
@@ -144,33 +141,6 @@ export default function AdminDashboard() {
     } catch (e) { toast.error('Action failed'); }
   };
 
-  // Message Actions
-  const handleToggleRead = async (mid) => {
-    try {
-      const { data } = await api.patch(`/admin/messages/${mid}/read`);
-      setMessages(messages.map(m => m._id === mid ? data : m));
-      // No toast needed for simple toggle
-    } catch (e) { toast.error('Action failed'); }
-  };
-
-  const handleDeleteMessage = async (mid) => {
-    setConfirmModal({
-      show: true,
-      title: 'Delete Message?',
-      message: 'This inquiry will be permanently removed from your inbox.',
-      isDestructive: true,
-      onConfirm: async () => {
-        try {
-          await api.delete(`/admin/messages/${mid}`);
-          setMessages(messages.filter(m => m._id !== mid));
-          toast.success('Message deleted');
-          fetchAllData();
-        } catch (e) { toast.error('Action failed'); }
-        setConfirmModal(prev => ({ ...prev, show: false }));
-      }
-    });
-  };
-
   if(!user || user.role !== 'admin') return null;
 
   return (
@@ -209,8 +179,7 @@ export default function AdminDashboard() {
                 { id: 'dashboard', label: 'Dashboard', icon: 'monitoring' },
                 { id: 'users', label: 'Users', icon: 'group' },
                 { id: 'listings', label: 'Listings', icon: 'real_estate_agent' },
-                { id: 'reports', label: 'Reports', icon: 'flag' },
-                { id: 'messages', label: 'Messages', icon: 'mail', badge: stats?.unreadMessages },
+                { id: 'reports', label: 'Reports', icon: 'flag', badge: reports.length },
               ].map(tab => (
                 <button key={tab.id} onClick={() => setActiveTab(tab.id)}
                   style={{
@@ -219,10 +188,19 @@ export default function AdminDashboard() {
                     color: activeTab === tab.id ? 'var(--primary)' : 'var(--on-surface-variant)',
                     fontWeight: activeTab === tab.id ? 700 : 500,
                     borderRadius: 'var(--radius-md)', cursor: 'pointer', textAlign: 'left', transition: 'all 0.2s',
+                    position: 'relative'
                   }}>
                   <span className={`material-symbols-rounded ${activeTab === tab.id ? 'icon-filled' : ''}`}>{tab.icon}</span>
                   <span style={{ flex: 1 }}>{tab.label}</span>
-                  {tab.badge > 0 && <span style={{ background: '#ef4444', color: 'white', fontSize: '0.65rem', padding: '0.1rem 0.4rem', borderRadius: '1rem', fontWeight: 800 }}>{tab.badge}</span>}
+                  {tab.badge > 0 && (
+                    <span style={{ 
+                      background: '#ef4444', color: 'white', fontSize: '0.65rem', 
+                      minWidth: '18px', height: '18px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      borderRadius: '1rem', fontWeight: 800, padding: '0 4px'
+                    }}>
+                      {tab.badge}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
@@ -358,7 +336,7 @@ export default function AdminDashboard() {
                   {/* Reports Tab */}
                   {activeTab === 'reports' && (
                     <div className="fade-in">
-                      <h2 className="title-lg" style={{ marginBottom: '1.5rem', fontFamily: 'var(--font-headline)' }}>Ticketing & Reports</h2>
+                      <h2 className="title-lg" style={{ marginBottom: '1.5rem', fontFamily: 'var(--font-headline)' }}>Reports</h2>
                       {reports.length === 0 ? (
                         <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--outline)' }}>
                           <span className="material-symbols-rounded" style={{ fontSize: '48px', marginBottom: '1rem' }}>check_circle</span>
@@ -368,11 +346,27 @@ export default function AdminDashboard() {
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                           {reports.map(r => (
                             <div key={r._id} style={{ border: '1px solid #ef444450', background: '#ef444408', borderRadius: 'var(--radius-md)', padding: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                              <div>
+                              <div style={{ flex: 1, marginRight: '1rem' }}>
                                 <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem' }}>
                                   <span style={{ background: '#ef4444', color: 'white', padding: '0.2rem 0.6rem', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 700 }}>{r.reason}</span>
                                   <span style={{ background: 'var(--surface-container-low)', border: '1px solid var(--outline)', padding: '0.2rem 0.6rem', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 600 }}>Target: {r.targetType}</span>
                                 </div>
+                                
+                                {r.targetUrl && (
+                                  <div style={{ marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                    <span className="material-symbols-rounded" style={{ fontSize: '16px', color: 'var(--primary)' }}>link</span>
+                                    <span style={{ fontSize: '0.85rem', color: 'var(--on-surface-variant)', fontWeight: 500 }}>
+                                      {r.targetUrl.startsWith('http') ? (
+                                        <a href={r.targetUrl} target="_blank" rel="noreferrer" style={{ color: 'var(--primary)', textDecoration: 'none' }}>
+                                          {r.targetUrl}
+                                        </a>
+                                      ) : (
+                                        r.targetUrl
+                                      )}
+                                    </span>
+                                  </div>
+                                )}
+
                                 <p style={{ color: 'var(--on-surface)', fontSize: '0.9rem', marginBottom: '1rem', lineHeight: 1.6 }}>{r.description}</p>
                                 <p style={{ fontSize: '0.8rem', color: 'var(--on-surface-variant)' }}>
                                   Reported by: <strong>{r.reporter?.email || 'Unknown'}</strong> on {new Date(r.createdAt).toLocaleDateString()}
@@ -381,52 +375,6 @@ export default function AdminDashboard() {
                               <button onClick={() => handleResolveReport(r._id)} className="btn btn-primary" style={{ padding: '0.5rem 1rem', fontSize: '0.85rem' }}>
                                 Resolve / Dismiss
                               </button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Messages Tab */}
-                  {activeTab === 'messages' && (
-                    <div className="fade-in">
-                      <h2 className="title-lg" style={{ marginBottom: '1.5rem', fontFamily: 'var(--font-headline)' }}>Contact Inquiries</h2>
-                      {messages.length === 0 ? (
-                        <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--outline)' }}>
-                          <span className="material-symbols-rounded" style={{ fontSize: '48px', marginBottom: '1rem' }}>inbox</span>
-                          <p>Inbox is empty.</p>
-                        </div>
-                      ) : (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                          {messages.map(m => (
-                            <div key={m._id} style={{ 
-                                border: '1px solid var(--glass-border)', 
-                                background: m.status === 'unread' ? 'rgba(106, 28, 246, 0.03)' : 'var(--surface-container-low)', 
-                                borderRadius: 'var(--radius-lg)', padding: '1.5rem', 
-                                position: 'relative', transition: 'all 0.2s'
-                            }}>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1rem' }}>
-                                <div>
-                                    <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--on-surface)', marginBottom: '0.2rem' }}>{m.name}</h3>
-                                    <p style={{ fontSize: '0.8rem', color: 'var(--primary)' }}>{m.email}</p>
-                                </div>
-                                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                                    <button onClick={() => handleToggleRead(m._id)} title={m.status === 'unread' ? 'Mark as read' : 'Mark as unread'}
-                                        style={{ height: '32px', width: '32px', background: 'var(--surface-container)', borderRadius: '50%', color: m.status === 'unread' ? 'var(--primary)' : 'var(--outline)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--glass-border)' }}>
-                                        <span className={`material-symbols-rounded ${m.status === 'unread' ? 'icon-filled' : ''}`}>{m.status === 'unread' ? 'mark_email_unread' : 'mark_email_read'}</span>
-                                    </button>
-                                    <button onClick={() => handleDeleteMessage(m._id)} title="Delete message"
-                                        style={{ height: '32px', width: '32px', background: 'rgba(239, 68, 68, 0.1)', borderRadius: '50%', color: '#ef4444', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
-                                        <span className="material-symbols-rounded">delete</span>
-                                    </button>
-                                </div>
-                              </div>
-                              <p style={{ color: 'var(--on-surface-variant)', fontSize: '0.9rem', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{m.message}</p>
-                              <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--glass-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <span style={{ fontSize: '0.75rem', color: 'var(--outline)' }}>{new Date(m.createdAt).toLocaleString()}</span>
-                                {m.status === 'unread' && <span className="chip" style={{ background: '#ef444420', color: '#ef4444', fontSize: '0.65rem', padding: '0.1rem 0.5rem' }}>New Message</span>}
-                              </div>
                             </div>
                           ))}
                         </div>
